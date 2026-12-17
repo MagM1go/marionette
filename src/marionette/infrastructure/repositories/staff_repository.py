@@ -24,3 +24,7 @@ class SqlAlchemyStaffRepository(StaffRepository):
     async def get_by_user_id(self, user_id: UserId) -> Staff | None:
         stmt = select(Staff).where(Staff.user_id == user_id)
         return await self._session.scalar(stmt)  # type: ignore[no-any-return]
+
+    @t.override
+    async def delete(self, staff: Staff) -> None:
+        await self._session.delete(staff)
