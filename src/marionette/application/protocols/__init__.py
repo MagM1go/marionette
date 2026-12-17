@@ -1,6 +1,7 @@
 from .repositories import (
     AgencyRepository,
     CharacterRepository,
+    DisgiseRepository,
     OnboardingRepository,
     VoteRepository,
     SubscriptionRepository
@@ -13,6 +14,7 @@ __all__ = (
     "AgencyRepository",
     "CharacterId",
     "CharacterRepository",
+    "DisgiseRepository",
     "LocationId",
     "OnboardingRepository",
     "RoleId",

@@ -80,10 +80,16 @@ class VoteOnCooldown(DomainException):
         self.remaining_time = remaining_time
 
 
-class MustBeSubscribed(DomainException): ...
+class VoterOnCooldown(DomainException):
+    def __init__(self, remaining_time: timedelta) -> None:
+        super().__init__()
+        self.remaining_time = remaining_time
 
 
 class HasNoCharacters(DomainException): ...
+
+
+class OwnerHasNoCharacters(DomainException): ...
 
 
 class CanNotVoteYourself(DomainException): ...
@@ -91,7 +97,13 @@ class CanNotVoteYourself(DomainException): ...
 
 class AlreadyVotedForPerfomance(DomainException): ...
 
+
 class CanNotSubscribeYourself(DomainException): ...
 
 
 class AlreadySubscribed(DomainException): ...
+
+
+class NotSubscribed(DomainException): ...
+
+
