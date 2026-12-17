@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import hikari
 import pytest
 
+from marionette.application.protocols import UserId
 from marionette.application.usecases.disgise_usecase import DisgiseUseCase
 from marionette.domain.entities.disgise import Disgise
 from marionette.presentation.discord.plugins.disgise import disgise_listener
@@ -28,7 +29,7 @@ async def test_created_and_reused_webhook_return_numeric_id_and_token(fake_trans
 async def test_edit_uses_webhook_id_and_token_from_stored_url() -> None:
     repo = FakeDisgiseRepository()
     repo.create_webhook(555, "https://discord.com/api/webhooks/123/test-token/")
-    repo.register_post(message_id=777, disgise_id=1, user_id=100)
+    repo.register_post(message_id=777, disgise_id=1, user_id=UserId(100))
     event = Mock(author_id=100, channel_id=555)
     event.message.referenced_message = Mock(id=777, webhook_id=123)
     event.message.content = "Correction"
