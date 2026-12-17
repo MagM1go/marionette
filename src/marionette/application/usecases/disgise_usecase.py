@@ -48,3 +48,10 @@ class DisgiseUseCase:
                 disgise.message_count += 1
 
             await self._transaction.commit()
+
+    async def register_post(self, message_id: int, disgise_id: int, user_id: UserId) -> None:
+        async with self._transaction:
+            if await self._repository.get_post(message_id) is None:
+                self._repository.register_post(message_id=message_id, disgise_id=disgise_id, user_id=user_id)
+
+            await self._transaction.commit()

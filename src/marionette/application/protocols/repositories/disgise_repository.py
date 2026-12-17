@@ -3,6 +3,7 @@ from typing import Protocol
 
 from marionette.application.protocols.types import CharacterId, UserId
 from marionette.domain.entities.disgise import Disgise
+from marionette.domain.entities.disgise_post import DisgisePost
 from marionette.domain.entities.disgise_webhook import DisgiseWebhook
 
 
@@ -27,6 +28,10 @@ class DisgiseRepository(Protocol):
     async def get_by_id(self, disgise_id: int) -> Disgise | None: ...
 
     async def get_by_user_and_trigger(self, user_id: UserId, ic_trigger: str) -> Disgise | None: ...
+
+    def register_post(self, message_id: int, disgise_id: int, user_id: UserId) -> DisgisePost: ...
+
+    async def get_post(self, message_id: int) -> DisgisePost | None: ...
 
     async def get_disgises_by_user_id(self, user_id: UserId) -> Sequence[Disgise]: ...
 

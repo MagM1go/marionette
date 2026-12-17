@@ -7,6 +7,7 @@ from marionette.application.protocols.types import AgencyId, CharacterId, UserId
 from marionette.domain.entities.agency import Agency
 from marionette.domain.entities.character import Character, CharacterGender, CharacterStatus
 from marionette.domain.entities.disgise import Disgise
+from marionette.domain.entities.disgise_post import DisgisePost
 from marionette.domain.entities.disgise_webhook import DisgiseWebhook
 from marionette.domain.entities.onboarding import OnboardingEvent, OnboardingState, OnboardingStep
 from marionette.domain.entities.staff import Staff, StaffRoles
@@ -247,9 +248,10 @@ class FakeSubscriptionRepository:
 
 
 class FakeDisgiseRepository:
-    def __init__(self, disgises: list[Disgise] | None = None, webhooks: list[DisgiseWebhook] | None = None) -> None:
+    def __init__(self, disgises: list[Disgise] | None = None, webhooks: list[DisgiseWebhook] | None = None, posts: list[DisgisePost] | None = None) -> None:
         self.disgises = disgises or []
         self.webhooks = webhooks or []
+        self.posts = posts or []
 
     def create(
         self,
@@ -286,6 +288,14 @@ class FakeDisgiseRepository:
 
     async def get_webhook_by_channel_id(self, channel_id: int) -> DisgiseWebhook | None:
         return next((webhook for webhook in self.webhooks if webhook.channel_id == channel_id), None)
+
+    def register_post(self, message_id: int, disgise_id: int, user_id: UserId) -> DisgisePost:
+        post = DisgisePost(message_id=message_id, disgise_id=disgise_id, user_id=user_id)
+        self.posts.append(post)
+        return post
+
+    async def get_post(self, message_id: int) -> DisgisePost | None:
+        return next((post for post in self.posts if post.message_id == message_id), None)
 
 
 class FakeStaffRepository:

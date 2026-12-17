@@ -121,3 +121,20 @@ async def test_register_webhook_is_idempotent_per_channel(
     assert len(repo.webhooks) == 1
     assert repo.webhooks[0].channel_id == 555
     assert repo.webhooks[0].url == url
+
+
+@pytest.mark.asyncio
+async def test_register_post_stores_webhook_message(
+    disgise_repo_factory: Callable[[tuple[list[Disgise], list[DisgiseWebhook]] | None], FakeDisgiseRepository],
+    fake_transaction: FakeTransaction,
+) -> None:
+    repo = disgise_repo_factory(None)
+
+    await DisgiseUseCase(repo, fake_transaction).register_post(777, 1, UserId(100))
+    await DisgiseUseCase(repo, fake_transaction).register_post(777, 1, UserId(100))
+
+    assert len(repo.posts) == 1
+    assert repo.posts[0].message_id == 777
+    assert repo.posts[0].disgise_id == 1
+    assert repo.posts[0].user_id == 100
+    assert fake_transaction.commit_calls == 2

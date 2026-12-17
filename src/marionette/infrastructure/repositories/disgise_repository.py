@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio.session import AsyncSession
 from marionette.application.protocols.repositories.disgise_repository import DisgiseRepository
 from marionette.application.protocols.types import CharacterId, UserId
 from marionette.domain.entities.disgise import Disgise
+from marionette.domain.entities.disgise_post import DisgisePost
 from marionette.domain.entities.disgise_webhook import DisgiseWebhook
 
 
@@ -55,6 +56,17 @@ class SqlAlchemyDisgiseRepository(DisgiseRepository):
         webhook = DisgiseWebhook(channel_id=channel_id, url=url)
         self._session.add(webhook)
         return webhook
+
+    @t.override
+    def register_post(self, message_id: int, disgise_id: int, user_id: UserId) -> DisgisePost:
+        post = DisgisePost(message_id=message_id, disgise_id=disgise_id, user_id=user_id)
+        self._session.add(post)
+        return post
+
+    @t.override
+    async def get_post(self, message_id: int) -> DisgisePost | None:
+        stmt = select(DisgisePost).where(DisgisePost.message_id == message_id)
+        return await self._session.scalar(stmt)  # type: ignore[no-any-return]
 
     @t.override
     async def get_webhook_by_channel_id(self, channel_id: int) -> DisgiseWebhook | None:
