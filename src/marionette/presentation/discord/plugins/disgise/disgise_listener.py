@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from contextlib import suppress
+from urllib.parse import urlsplit
 
 import crescent
 import hikari
@@ -118,14 +119,14 @@ async def _maybe_edit_post(
     webhook = await disgise_repo.get_webhook_by_channel_id(webhook_channel_id)
     if webhook is None:
         return
-        
-    webhook_id_str, _, webhook_token = webhook.url.rstrip("/").rpartition("/")
+
+    webhook_id, webhook_token = _parse_webhook_url(webhook.url)
 
     view = EditConfirmView(
         rest=event.app.rest,
         channel_id=event.channel_id,
         author_id=event.author_id,
-        webhook_id=int(webhook_id_str),
+        webhook_id=webhook_id,
         webhook_token=webhook_token,
         thread_id=thread_id,
         post_message_id=referenced.id,
@@ -173,6 +174,11 @@ def _match_disgise(content: str, disgises: Sequence[Disgise]) -> Disgise | None:
     )
 
 
+def _parse_webhook_url(url: str) -> tuple[int, str]:
+    _, webhook_id, token = urlsplit(url).path.rstrip("/").rsplit("/", 2)
+    return int(webhook_id), token
+
+
 async def _get_or_create_webhook(
     rest: hikari.api.RESTClient,
     webhook_channel_id: int,
@@ -192,5 +198,4 @@ async def _get_or_create_webhook(
         url = f"https://discord.com/api/webhooks/{int(created.id)}/{created.token}"
         await usecase.register_webhook(webhook_channel_id, url)
 
-    webhook_id, _, webhook_token = url.rstrip("/").rpartition("/")
-    return int(webhook_id), webhook_token
+    return _parse_webhook_url(url)
