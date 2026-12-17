@@ -12,7 +12,7 @@ class Subscription(Base):
     __tablename__ = "subscriptions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    follower_id: Mapped[int] = mapped_column(BigInteger)
+    follower_character_id: Mapped[int] = mapped_column(BigInteger)
     character_author_id: Mapped[int] = mapped_column(BigInteger)
     character_id: Mapped[int] = mapped_column(BigInteger)
     followed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
