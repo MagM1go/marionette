@@ -39,10 +39,26 @@ class SqlAlchemyVoteRepository(VoteRepository):
         return vote
 
     @t.override
-    async def get_votes_by_character_id(self, character_id: CharacterId) -> Sequence[Vote]:
-        stmt = select(Vote).where(Vote.character_id == character_id)
+    async def get_last_command_vote_by_character(self, character_id: CharacterId) -> Vote | None:
+        stmt = (
+            select(Vote)
+            .where(Vote.character_id == character_id, Vote.source == VoteSource.COMMAND)
+            .order_by(Vote.voted_at.desc())
+            .limit(1)
+        )
         result = await self._session.scalars(stmt)
-        return result.all()
+        return result.first()
+
+    @t.override
+    async def get_last_command_vote_by_voter(self, voted_by: UserId) -> Vote | None:
+        stmt = (
+            select(Vote)
+            .where(Vote.voted_by == voted_by, Vote.source == VoteSource.COMMAND)
+            .order_by(Vote.voted_at.desc())
+            .limit(1)
+        )
+        result = await self._session.scalars(stmt)
+        return result.first()
 
     @t.override
     async def get_vote_by_voter_and_perfomance_id(self, voted_by: UserId, perfomance_id: int) -> Vote | None:

@@ -33,8 +33,12 @@ class VoteRepository(Protocol):
         """
         ...
 
-    async def get_votes_by_character_id(self, character_id: CharacterId) -> Sequence[Vote]:
-        """Возвращает все голоса по персонажу."""
+    async def get_last_command_vote_by_character(self, character_id: CharacterId) -> Vote | None:
+        """Последний голос из `/vote` по персонажу."""
+        ...
+
+    async def get_last_command_vote_by_voter(self, voted_by: UserId) -> Vote | None:
+        """Последний голос из `/vote`, отданный игроком."""
         ...
 
     async def get_vote_by_voter_and_perfomance_id(self, voted_by: UserId, perfomance_id: int) -> Vote | None:

@@ -1,16 +1,18 @@
+from datetime import UTC, datetime
+
 import crescent
 import hikari
 
-from marionette.application.protocols.types import UserId
+from marionette.application.protocols.types import CharacterId, UserId
 from marionette.application.queries.characters import CharacterQueries
 from marionette.application.usecases.vote.vote_usecase import VoteUseCase
 from marionette.bootstrap.config import config
 from marionette.bootstrap.di.container import CrescentContainer
 from marionette.bootstrap.di.inject import Inject, inject
-from marionette.domain.exceptions import HasNoCharacters
+from marionette.domain.entities.character import Character
+from marionette.domain.exceptions import CanNotVoteYourself, HasNoCharacters, OwnerHasNoCharacters
 from marionette.presentation.discord.presenters.vote_presenter import VotePresenter
-from marionette.presentation.discord.ui.voting.vote_modal import VoteModal
-from marionette.presentation.discord.ui.voting.vote_view import VoteView
+from marionette.presentation.discord.ui.character_picker import OwnCharacterSelectView
 
 plugin = crescent.Plugin[hikari.GatewayBot, CrescentContainer]()
 
@@ -22,15 +24,36 @@ plugin = crescent.Plugin[hikari.GatewayBot, CrescentContainer]()
     description="Отдать свой голос кому-либо (раз в 24 часа)",
 )
 class VoteCommand:
-    user = crescent.option(hikari.User, "Пользователь")
+    owner = crescent.option(hikari.User, "игрок, за персонажа которого голосуете")
 
     @inject(lambda: plugin.model.dishka())
     async def callback(self, ctx: crescent.Context, usecase: Inject[VoteUseCase], query: Inject[CharacterQueries]) -> None:
-        character_names = [character.name for character in await query.get_user_characters(UserId(self.user.id))]
-        if not character_names:
+        if ctx.user.id == self.owner.id:
+            raise CanNotVoteYourself()
+
+        own_characters = await query.get_user_characters(UserId(ctx.user.id))
+        if not own_characters:
             raise HasNoCharacters()
 
-        modal = VoteModal(usecase, ctx.user.id, UserId(self.user.id), character_names)
-        view = VoteView(modal=modal)
-        await ctx.respond(VotePresenter.present_vote_button(), components=view, ephemeral=True)
+        owner_characters = await query.get_user_characters(UserId(self.owner.id))
+        if not owner_characters:
+            raise OwnerHasNoCharacters()
+
+        async def action(own_character: Character, target_character: Character) -> str:
+            await usecase.vote_for(
+                voted_by=UserId(ctx.user.id),
+                subscriber_character_id=CharacterId(own_character.id),
+                user_id=UserId(self.owner.id),
+                character_name=target_character.name,
+                now=datetime.now(UTC),
+            )
+            return VotePresenter.present(target_character.name)
+
+        view = OwnCharacterSelectView(
+            own_characters=own_characters,
+            owner_characters=owner_characters,
+            prompt=VotePresenter.present_target_prompt(),
+            action=action,
+        )
+        await ctx.respond(components=view, ephemeral=True)
         plugin.model.component_client.start_view(view)
