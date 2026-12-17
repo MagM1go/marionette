@@ -6,6 +6,8 @@ from typing import Self
 from marionette.application.protocols.types import AgencyId, CharacterId, UserId
 from marionette.domain.entities.agency import Agency
 from marionette.domain.entities.character import Character, CharacterGender, CharacterStatus
+from marionette.domain.entities.disgise import Disgise
+from marionette.domain.entities.disgise_webhook import DisgiseWebhook
 from marionette.domain.entities.onboarding import OnboardingEvent, OnboardingState, OnboardingStep
 from marionette.domain.entities.staff import Staff, StaffRoles
 from marionette.domain.entities.subscription import Subscription
@@ -194,8 +196,19 @@ class FakeVoteRepository:
         self.votes.append(vote)
         return vote
 
-    async def get_votes_by_character_id(self, character_id: CharacterId) -> Sequence[Vote]:
-        return [vote for vote in self.votes if vote.character_id == character_id]
+    async def get_last_command_vote_by_character(self, character_id: CharacterId) -> Vote | None:
+        return max(
+            (vote for vote in self.votes if vote.character_id == character_id and vote.source == VoteSource.COMMAND),
+            key=lambda vote: vote.voted_at,
+            default=None,
+        )
+
+    async def get_last_command_vote_by_voter(self, voted_by: UserId) -> Vote | None:
+        return max(
+            (vote for vote in self.votes if vote.voted_by == voted_by and vote.source == VoteSource.COMMAND),
+            key=lambda vote: vote.voted_at,
+            default=None,
+        )
 
     async def get_vote_by_voter_and_perfomance_id(self, voted_by: UserId, perfomance_id: int) -> Vote | None:
         return next((vote for vote in self.votes if vote.voted_by == voted_by and vote.perfomance_id == perfomance_id), None)
@@ -210,19 +223,69 @@ class FakeSubscriptionRepository:
     def __init__(self, subscriptions: list[Subscription] | None = None) -> None:
         self.subscriptions = subscriptions or []
 
-    def subscribe(self, user_id: UserId, character_author_id: UserId, character_id: CharacterId) -> Subscription:
-        subscription = Subscription(follower_id=user_id, character_author_id=character_author_id, character_id=character_id, followed_at=datetime.now(UTC))
+    def subscribe(self, follower_character_id: CharacterId, character_author_id: UserId, character_id: CharacterId) -> Subscription:
+        subscription = Subscription(
+            follower_character_id=follower_character_id,
+            character_author_id=character_author_id,
+            character_id=character_id,
+            followed_at=datetime.now(UTC),
+        )
         self.subscriptions.append(subscription)
         return subscription
 
-    async def get_follower_subscriptions(self, user_id: UserId) -> Sequence[Subscription] | None:
-        return [sub for sub in self.subscriptions if sub.follower_id == user_id]
+    async def unsubscribe(self, subscription: Subscription) -> None:
+        self.subscriptions.remove(subscription)
 
-    async def get_follower_subscription_by_character(self, user_id: UserId, character_id: CharacterId) -> Subscription | None:
-        for sub in self.subscriptions:
-            if sub.follower_id == user_id and sub.character_id == character_id:
-                return sub
-        return None
+    async def get_subscription(self, follower_character_id: CharacterId, character_id: CharacterId) -> Subscription | None:
+        return next(
+            (sub for sub in self.subscriptions if sub.follower_character_id == follower_character_id and sub.character_id == character_id),
+            None,
+        )
+
+    async def get_subscriptions_by_follower_characters(self, character_ids: Sequence[CharacterId]) -> Sequence[Subscription]:
+        return [sub for sub in self.subscriptions if sub.follower_character_id in character_ids]
+
+
+class FakeDisgiseRepository:
+    def __init__(self, disgises: list[Disgise] | None = None, webhooks: list[DisgiseWebhook] | None = None) -> None:
+        self.disgises = disgises or []
+        self.webhooks = webhooks or []
+
+    def create(
+        self,
+        user_id: UserId,
+        character_id: CharacterId | None,
+        ic_trigger: str,
+        character_name: str,
+        character_icon_url: str | None,
+    ) -> Disgise:
+        disgise = Disgise(
+            user_id=user_id,
+            character_id=character_id,
+            ic_trigger=ic_trigger,
+            character_name=character_name,
+            character_icon_url=character_icon_url,
+            message_count=0,
+        )
+        self.disgises.append(disgise)
+        return disgise
+
+    async def get_by_id(self, disgise_id: int) -> Disgise | None:
+        return next((disgise for disgise in self.disgises if disgise.id == disgise_id), None)
+
+    async def get_by_user_and_trigger(self, user_id: UserId, ic_trigger: str) -> Disgise | None:
+        return next((disgise for disgise in self.disgises if disgise.user_id == user_id and disgise.ic_trigger == ic_trigger), None)
+
+    async def get_disgises_by_user_id(self, user_id: UserId) -> Sequence[Disgise]:
+        return [disgise for disgise in self.disgises if disgise.user_id == user_id]
+
+    def create_webhook(self, channel_id: int, url: str) -> DisgiseWebhook:
+        webhook = DisgiseWebhook(channel_id=channel_id, url=url)
+        self.webhooks.append(webhook)
+        return webhook
+
+    async def get_webhook_by_channel_id(self, channel_id: int) -> DisgiseWebhook | None:
+        return next((webhook for webhook in self.webhooks if webhook.channel_id == channel_id), None)
 
 
 class FakeStaffRepository:
@@ -236,3 +299,6 @@ class FakeStaffRepository:
 
     async def get_by_user_id(self, user_id: UserId) -> Staff | None:
         return next((i for i in self._staff if i.user_id == user_id), None)
+
+    async def delete(self, staff: Staff) -> None:
+        self._staff.remove(staff)

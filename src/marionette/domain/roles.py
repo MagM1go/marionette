@@ -12,6 +12,7 @@ class Roles(StrEnum):
     LAWYER = "Юрист"
     MEDICINE = "Медик"
     STYLIST = "Стилист"
+    SINGER = "Певец"
 
 
 class HiddenRoles(StrEnum):

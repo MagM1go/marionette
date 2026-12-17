@@ -17,11 +17,14 @@ if str(SRC) not in sys.path:
 
 from marionette.domain.entities.agency import Agency
 from marionette.domain.entities.character import Character, CharacterStatus
+from marionette.domain.entities.disgise import Disgise
+from marionette.domain.entities.disgise_webhook import DisgiseWebhook
 from marionette.domain.entities.vote import Vote, VoteSource
 from marionette.domain.roles import Roles
 from tests.fakes import (
     FakeAgencyRepository,
     FakeCharacterRepository,
+    FakeDisgiseRepository,
     FakeStaffRepository,
     FakeSubscriptionRepository,
     FakeTransaction,
@@ -141,8 +144,8 @@ def vote_repo_factory() -> Callable[[list[Vote] | None], FakeVoteRepository]:
 
 @pytest.fixture
 def subscription_factory() -> Callable[..., Subscription]:
-    def factory(*, follower_id: int = 101, character_author_id: int = 102, character_id: int = 100, followed_at: datetime | None = None) -> Subscription:
-        return Subscription(follower_id=follower_id, character_author_id=character_author_id, character_id=character_id, followed_at=followed_at)
+    def factory(*, follower_character_id: int = 101, character_author_id: int = 102, character_id: int = 100, followed_at: datetime | None = None) -> Subscription:
+        return Subscription(follower_character_id=follower_character_id, character_author_id=character_author_id, character_id=character_id, followed_at=followed_at)
 
     return factory
 
@@ -174,3 +177,14 @@ def staff_repo_factory() -> Callable[[list[Staff] | None], FakeStaffRepository]:
 @pytest.fixture
 def fake_transaction() -> FakeTransaction:
     return FakeTransaction()
+
+
+@pytest.fixture
+def disgise_repo_factory() -> Callable[[tuple[list[Disgise], list[DisgiseWebhook]] | None], FakeDisgiseRepository]:
+    def factory(
+        state: tuple[list[Disgise], list[DisgiseWebhook]] | None = None,
+    ) -> FakeDisgiseRepository:
+        disgises, webhooks = state if state is not None else ([], [])
+        return FakeDisgiseRepository(disgises, webhooks)
+
+    return factory

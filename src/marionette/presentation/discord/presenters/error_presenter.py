@@ -15,7 +15,9 @@ _MESSAGES: dict[type, str] = {
     exc.CharacterIsAbandoned: "Персонаж был исключён из системы. Увы, но это действие выполнить над ним нельзя",
     exc.CharacterAlreadyActive: "Персонаж активен и подобное действие в его состоянии выполнить нельзя",
     exc.CanNotVoteYourself: "Вы хитры. Но голосовать за себя нельзя.",
-    exc.MustBeSubscribed: "Для голосования за персонажа нужно быть его подписчиком.",
+    exc.NotSubscribed: "Вы не подписаны на этого персонажа.",
+    exc.HasNoCharacters: "У вас нет ни одного персонажа. Сначала заведите куклу.",
+    exc.OwnerHasNoCharacters: "У выбранного игрока нет персонажей.",
     exc.CharacterIsEqual: "У вас уже есть похожий персонаж. Создайте что-нибудь новое.",
     exc.CharacterIsViewer: "Зрителю место в местах наблюдателей.",
     exc.AlreadySubscribed: "Вы уже подписаны на этого персонажа.",
@@ -45,6 +47,12 @@ class ErrorPresenter:
             case exc.VoteOnCooldown(character_name=name, remaining_time=time):
                 text = (
                     f"За **{name}** уже недавно голосовали. "
+                    f"Следующий голос доступен в **{(datetime.now(UTC) + time).strftime('%d.%m, %H:%M:%S')}** "
+                    "(часовой пояс бота: +3 от Москвы)"
+                )
+            case exc.VoterOnCooldown(remaining_time=time):
+                text = (
+                    "Вы уже недавно голосовали. "
                     f"Следующий голос доступен в **{(datetime.now(UTC) + time).strftime('%d.%m, %H:%M:%S')}** "
                     "(часовой пояс бота: +3 от Москвы)"
                 )

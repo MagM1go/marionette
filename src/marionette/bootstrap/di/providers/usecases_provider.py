@@ -5,6 +5,8 @@ from dishka import Provider, Scope, provide
 
 from marionette.application.usecases.character.register_character_usecase import RegisterUseCase
 from marionette.application.usecases.delete_offtopic_message_usecase import DeleteOfftopicMessageUseCase
+from marionette.application.usecases.demote_usecase import DemoteStaffUseCase
+from marionette.application.usecases.disgise_usecase import DisgiseUseCase
 from marionette.application.usecases.enter_location_usecase import EnterLocationUseCase
 from marionette.application.usecases.exit_usecase import ExitLocationUseCase
 from marionette.application.usecases.moderation.approve_character_usecase import ApproveCharacterUseCase
@@ -23,6 +25,7 @@ from marionette.application.usecases.profile.summary_usecase import ProfileSumma
 from marionette.application.usecases.promote_usecase import PromoteStaffUseCase
 from marionette.application.usecases.season_reset_usecase import ResetSeasonRatingUseCase
 from marionette.application.usecases.subscribe_usecase import SubscribeUseCase
+from marionette.application.usecases.unsubscribe_usecase import UnsubscribeUseCase
 from marionette.application.usecases.vote.perfomance_vote_usecase import PerfomanceVoteUseCase
 from marionette.application.usecases.vote.vote_usecase import VoteUseCase
 from marionette.domain.services.rating_service import RatingService
@@ -61,5 +64,8 @@ class UseCaseProvider(Provider):
     summary_usecase = provide(ProfileSummaryUseCase)
     subscribe_usecase = provide(SubscribeUseCase)
     promote_usecase = provide(PromoteStaffUseCase)
+    unsubscribe_usecase = provide(UnsubscribeUseCase)
+    demote_usecase = provide(DemoteStaffUseCase)
     report_usecase = provide(ReportUseCase)
     perfomance_obtain_usecase = provide(PerfomanceObtainUseCase)
+    disgise_usecase = provide(DisgiseUseCase)

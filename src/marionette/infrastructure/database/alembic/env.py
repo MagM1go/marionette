@@ -8,7 +8,8 @@ from marionette.domain.entities.agency import Agency  # noqa: F401
 from marionette.domain.entities.base import Base
 from marionette.domain.entities.character import Character  # noqa: F401
 from marionette.domain.entities.onboarding import OnboardingEvent, OnboardingRoleGrant, OnboardingState
-from marionette.domain.entities.vote import Vote
+from marionette.domain.entities.disgise import Disgise
+from marionette.domain.entities.disgise_webhook import DisgiseWebhook
 from marionette.domain.entities.subscription import Subscription
 from marionette.domain.entities.staff import Staff
 from marionette.domain.entities.report import Report

@@ -73,9 +73,7 @@ async def test_approve_raises_when_character_missing(
     staff_repo = staff_repo_factory([staff_factory(user_id=UserId(123), role=StaffRoles.CHARACTER_CHECKER, permissions=[])])
 
     with pytest.raises(CharacterNotFound) as error:
-        await ApproveCharacterUseCase(transaction=fake_transaction, character_repo=repo, staff_repository=staff_repo).approve(
-            UserId(123), CharacterId(42), ""
-        )
+        await ApproveCharacterUseCase(transaction=fake_transaction, character_repo=repo, staff_repository=staff_repo).approve(UserId(123), CharacterId(42), "")
 
     assert error.value.name == "42"
     assert fake_transaction.commit_calls == 0
@@ -95,9 +93,7 @@ async def test_approve_raises_when_character_already_active(
     staff_repo = staff_repo_factory([staff_factory(user_id=UserId(123), role=StaffRoles.CHARACTER_CHECKER, permissions=[])])
 
     with pytest.raises(CharacterAlreadyActive):
-        await ApproveCharacterUseCase(transaction=fake_transaction, character_repo=repo, staff_repository=staff_repo).approve(
-            UserId(123), CharacterId(10), ""
-        )
+        await ApproveCharacterUseCase(transaction=fake_transaction, character_repo=repo, staff_repository=staff_repo).approve(UserId(123), CharacterId(10), "")
 
     assert character.status == CharacterStatus.IS_ACTIVE
     assert fake_transaction.commit_calls == 0
@@ -117,9 +113,7 @@ async def test_approve_raises_when_character_abandoned(
     staff_repo = staff_repo_factory([staff_factory(user_id=UserId(123), role=StaffRoles.CHARACTER_CHECKER, permissions=[])])
 
     with pytest.raises(CharacterIsAbandoned):
-        await ApproveCharacterUseCase(transaction=fake_transaction, character_repo=repo, staff_repository=staff_repo).approve(
-            UserId(123), CharacterId(10), ""
-        )
+        await ApproveCharacterUseCase(transaction=fake_transaction, character_repo=repo, staff_repository=staff_repo).approve(UserId(123), CharacterId(10), "")
 
     assert character.status == CharacterStatus.ABANDONED
     assert fake_transaction.commit_calls == 0
