@@ -4,6 +4,15 @@ from datetime import timedelta
 class DomainException(Exception): ...
 
 
+class InvalidDisgiseTrigger(DomainException): ...
+
+
+class InvalidDisgiseName(DomainException): ...
+
+
+class InvalidDisgiseIcon(DomainException): ...
+
+
 class CharacterNotFound(DomainException):
     def __init__(self, name: str) -> None:
         super().__init__()
@@ -105,5 +114,3 @@ class AlreadySubscribed(DomainException): ...
 
 
 class NotSubscribed(DomainException): ...
-
-

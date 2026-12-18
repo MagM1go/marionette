@@ -6,6 +6,7 @@ from marionette.application.protocols.types import CharacterId, UserId
 from marionette.application.usecases.disgise_usecase import DisgiseUseCase
 from marionette.domain.entities.disgise import Disgise
 from marionette.domain.entities.disgise_webhook import DisgiseWebhook
+from marionette.domain.exceptions import InvalidDisgiseIcon, InvalidDisgiseName, InvalidDisgiseTrigger
 from tests.fakes import FakeDisgiseRepository, FakeTransaction
 
 
@@ -128,13 +129,50 @@ async def test_register_post_stores_webhook_message(
     disgise_repo_factory: Callable[[tuple[list[Disgise], list[DisgiseWebhook]] | None], FakeDisgiseRepository],
     fake_transaction: FakeTransaction,
 ) -> None:
-    repo = disgise_repo_factory(None)
+    mask = _disgise()
+    repo = disgise_repo_factory(([mask], []))
 
     await DisgiseUseCase(repo, fake_transaction).register_post(777, 1, UserId(100))
     await DisgiseUseCase(repo, fake_transaction).register_post(777, 1, UserId(100))
 
+    assert mask.message_count == 1
     assert len(repo.posts) == 1
     assert repo.posts[0].message_id == 777
     assert repo.posts[0].disgise_id == 1
     assert repo.posts[0].user_id == 100
     assert fake_transaction.commit_calls == 2
+
+
+@pytest.mark.parametrize(
+    ("trigger", "name", "icon", "error"),
+    [
+        ("  ", "Airi", None, InvalidDisgiseTrigger),
+        ("x" * 256, "Airi", None, InvalidDisgiseTrigger),
+        ("A.", " ", None, InvalidDisgiseName),
+        ("A.", "Airi", "file:///avatar.png", InvalidDisgiseIcon),
+        ("A.", "Airi", "https://[", InvalidDisgiseIcon),
+    ],
+)
+async def test_invalid_mask_is_not_saved(fake_transaction: FakeTransaction, trigger: str, name: str, icon: str | None, error: type[Exception]) -> None:
+    repo = FakeDisgiseRepository()
+    with pytest.raises(error):
+        await DisgiseUseCase(repo, fake_transaction).create(UserId(100), None, trigger, name, icon)
+    assert not repo.disgises
+    assert fake_transaction.commit_calls == 0
+
+
+async def test_trigger_is_trimmed_before_updating_mask(fake_transaction: FakeTransaction) -> None:
+    repo = FakeDisgiseRepository([_disgise(message_count=5)])
+    await DisgiseUseCase(repo, fake_transaction).create(UserId(100), None, "  Airi. ", " New name ", None)
+    assert len(repo.disgises) == 1
+    assert repo.disgises[0].character_name == "New name"
+    assert repo.disgises[0].message_count == 5
+
+
+async def test_stale_replacement_cannot_overwrite_new_webhook(fake_transaction: FakeTransaction) -> None:
+    repo = FakeDisgiseRepository()
+    usecase = DisgiseUseCase(repo, fake_transaction)
+    await usecase.register_webhook(555, "old")
+    assert await usecase.register_webhook(555, "first", replace_url="old") == "first"
+    assert await usecase.register_webhook(555, "second", replace_url="old") == "first"
+    assert repo.webhooks[0].url == "first"

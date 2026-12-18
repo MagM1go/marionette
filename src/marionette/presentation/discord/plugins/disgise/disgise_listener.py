@@ -1,6 +1,5 @@
 from collections.abc import Sequence
 from contextlib import suppress
-from urllib.parse import urlsplit
 
 import crescent
 import hikari
@@ -11,6 +10,7 @@ from marionette.bootstrap.di.container import CrescentContainer
 from marionette.bootstrap.di.inject import Inject, inject
 from marionette.domain.entities.disgise import Disgise
 from marionette.presentation.discord.helpers import get_or_fetch_channel
+from marionette.presentation.discord.plugins.disgise.webhook import parse_webhook_url, send_as_disgise
 from marionette.presentation.discord.presenters.disgise_presenter import DisgisePresenter
 from marionette.presentation.discord.ui.disgise.edit_confirm_view import EditConfirmView
 
@@ -32,7 +32,12 @@ async def disgise_event(
     if not event.is_human or not event.message.content:
         return
 
-    channel = await get_or_fetch_channel(plugin.app.rest, plugin.app.cache, event.channel_id)
+    disgises = await disgise_repo.get_disgises_by_user_id(UserId(event.author_id))
+    disgise = _match_disgise(event.message.content, disgises)
+    if disgise is None and event.message.referenced_message is None and event.message.message_reference is None:
+        return
+
+    channel = plugin.app.cache.get_thread(event.channel_id) or await get_or_fetch_channel(plugin.app.rest, plugin.app.cache, event.channel_id)
     if not isinstance(channel, hikari.GuildChannel):
         return
 
@@ -43,7 +48,6 @@ async def disgise_event(
         webhook_channel_id = event.channel_id
         thread_id = hikari.UNDEFINED
 
-    disgise = _match_disgise(event.message.content, await disgise_repo.get_disgises_by_user_id(UserId(event.author_id)))
     if disgise is not None:
         await _post_as_disgise(event, webhook_channel_id, thread_id, disgise, disgise_repo, usecase)
         return
@@ -63,40 +67,31 @@ async def _post_as_disgise(
         return
 
     content = event.message.content.removeprefix(disgise.ic_trigger).lstrip()
-    if not content:
+    if not content and not event.message.attachments:
         return
 
     quote_block = _quote_block(await _referenced_message(event))
-    attachments = [attachment.url for attachment in event.message.attachments] or hikari.UNDEFINED
-
-    webhook_id, webhook_token = await _get_or_create_webhook(event.app.rest, webhook_channel_id, disgise, disgise_repo, usecase)
-    with suppress(hikari.NotFoundError, hikari.ForbiddenError):
-        await event.app.rest.delete_message(event.channel_id, event.message_id)
 
     if quote_block and len(quote_block) + len(content) > WEBHOOK_CONTENT_LIMIT:
-        await event.app.rest.execute_webhook(
-            webhook_id,
-            webhook_token,
-            thread=thread_id,
-            content=quote_block.rstrip("\n"),
-            username=disgise.character_name,
-            avatar_url=disgise.character_icon_url or hikari.UNDEFINED,
-        )
-        text = content
+        await send_as_disgise(event.app.rest, webhook_channel_id, thread_id, disgise, disgise_repo, usecase, content=quote_block.rstrip())
     else:
-        text = f"{quote_block}{content}"
+        content = quote_block + content
 
-    sent = await event.app.rest.execute_webhook(
-        webhook_id,
-        webhook_token,
-        thread=thread_id,
-        content=text,
-        username=disgise.character_name,
-        avatar_url=disgise.character_icon_url or hikari.UNDEFINED,
-        attachments=attachments,
+    sent = await send_as_disgise(
+        event.app.rest,
+        webhook_channel_id,
+        thread_id,
+        disgise,
+        disgise_repo,
+        usecase,
+        content=content,
+        attachments=event.message.attachments,
     )
     await usecase.register_post(sent.id, disgise.id, UserId(event.author_id))
-    await usecase.count_message(disgise.id)
+
+    # Hikari streams attachments from the original message during execute_webhook.
+    with suppress(hikari.NotFoundError, hikari.ForbiddenError):
+        await event.app.rest.delete_message(event.channel_id, event.message_id)
 
 
 async def _maybe_edit_post(
@@ -108,8 +103,8 @@ async def _maybe_edit_post(
     if not event.message.content:
         return
 
-    referenced = event.message.referenced_message
-    if referenced is None or referenced.webhook_id is None:
+    referenced = await _referenced_message(event)
+    if referenced is None or not referenced.webhook_id:
         return
 
     post = await disgise_repo.get_post(referenced.id)
@@ -120,7 +115,9 @@ async def _maybe_edit_post(
     if webhook is None:
         return
 
-    webhook_id, webhook_token = _parse_webhook_url(webhook.url)
+    webhook_id, webhook_token = parse_webhook_url(webhook.url)
+    if referenced.webhook_id != webhook_id:
+        return
 
     view = EditConfirmView(
         rest=event.app.rest,
@@ -131,17 +128,18 @@ async def _maybe_edit_post(
         thread_id=thread_id,
         post_message_id=referenced.id,
         new_content=event.message.content,
+        new_attachments=event.message.attachments,
         correction_message_id=event.message_id,
     )
     confirmation = await event.app.rest.create_message(
         channel=event.channel_id,
-        content=DisgisePresenter.present_edit_confirm(),
+        content=DisgisePresenter.present_edit_confirm(has_attachments=bool(event.message.attachments)),
         reply=event.message_id,
         mentions_reply=False,
         components=view,
     )
     view.confirmation_message_id = confirmation.id
-    plugin.model.component_client.start_view(view)
+    plugin.model.component_client.start_view(view, bind_to=confirmation.id)
 
 
 async def _referenced_message(event: hikari.GuildMessageCreateEvent) -> hikari.PartialMessage | None:
@@ -154,7 +152,7 @@ async def _referenced_message(event: hikari.GuildMessageCreateEvent) -> hikari.P
 
     with suppress(hikari.NotFoundError, hikari.ForbiddenError):
         return await event.app.rest.fetch_message(event.channel_id, reference.id)
-        
+
     return None
 
 
@@ -168,34 +166,5 @@ def _quote_block(referenced: hikari.PartialMessage | None) -> str:
 
 
 def _match_disgise(content: str, disgises: Sequence[Disgise]) -> Disgise | None:
-    return next(
-        (disgise for disgise in sorted(disgises, key=lambda disgise: len(disgise.ic_trigger), reverse=True) if content.startswith(disgise.ic_trigger)),
-        None,
-    )
-
-
-def _parse_webhook_url(url: str) -> tuple[int, str]:
-    _, webhook_id, token = urlsplit(url).path.rstrip("/").rsplit("/", 2)
-    return int(webhook_id), token
-
-
-async def _get_or_create_webhook(
-    rest: hikari.api.RESTClient,
-    webhook_channel_id: int,
-    disgise: Disgise,
-    disgise_repo: DisgiseRepository,
-    usecase: DisgiseUseCase,
-) -> tuple[int, str]:
-    webhook = await disgise_repo.get_webhook_by_channel_id(webhook_channel_id)
-    if webhook is not None:
-        url = webhook.url
-    else:
-        created = await rest.create_webhook(
-            channel=webhook_channel_id,
-            name=disgise.character_name,
-            avatar=disgise.character_icon_url or hikari.UNDEFINED,
-        )
-        url = f"https://discord.com/api/webhooks/{int(created.id)}/{created.token}"
-        await usecase.register_webhook(webhook_channel_id, url)
-
-    return _parse_webhook_url(url)
+    matches = (disgise for disgise in disgises if disgise.ic_trigger.strip() and content.startswith(disgise.ic_trigger))
+    return max(matches, key=lambda disgise: len(disgise.ic_trigger), default=None)

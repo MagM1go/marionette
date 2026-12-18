@@ -7,7 +7,7 @@ from marionette.application.usecases.disgise_usecase import DisgiseUseCase
 from marionette.bootstrap.di.container import CrescentContainer
 from marionette.bootstrap.di.inject import Inject, inject
 from marionette.domain.entities.character import CharacterStatus
-from marionette.domain.exceptions import CharacterNotFound
+from marionette.domain.exceptions import CharacterNotActive, CharacterNotFound
 from marionette.presentation.discord.plugins.disgise.disgise_group import create_group
 from marionette.presentation.discord.presenters.disgise_presenter import DisgisePresenter
 
@@ -21,8 +21,8 @@ async def _character_autocomplete(
     _: hikari.AutocompleteInteractionOption,
     character_repo: Inject[CharacterRepository],
 ) -> list[tuple[str, str]]:
-    characters = await character_repo.get_all_characters_by_user_id(UserId(context.user.id))
-    return [(c.name, c.name) for c in characters if c.status == CharacterStatus.IS_ACTIVE]
+    characters = await character_repo.get_active_characters_by_user_id(UserId(context.user.id))
+    return [(c.name, c.name) for c in characters]
 
 
 @plugin.include
@@ -39,15 +39,16 @@ class DisgiseCreateCharacter:
         character = await character_repo.get_by_user_id_and_name(UserId(ctx.user.id), self.character_name)
         if character is None:
             raise CharacterNotFound(self.character_name)
+        if character.status != CharacterStatus.IS_ACTIVE:
+            raise CharacterNotActive(self.character_name)
 
-        trigger = self.trigger.strip()
-        await usecase.create(UserId(ctx.user.id), CharacterId(character.id), trigger, self.name, self.icon)
-        await ctx.respond(DisgisePresenter.present_created(self.name), ephemeral=True)
+        await usecase.create(UserId(ctx.user.id), CharacterId(character.id), self.trigger, self.name, self.icon)
+        await ctx.respond(DisgisePresenter.present_created(self.name.strip()), ephemeral=True)
 
 
 @plugin.include
 @create_group.child
-@crescent.command(name="custom", description="Создать маску без привязи к персонажу")
+@crescent.command(name="custom", description="Создать маску без привязки к персонажу")
 class DisgiseCreateCustom:
     trigger = crescent.option(str, "триггер, с которого сообщение уйдёт от маски")
     name = crescent.option(str, "имя маски")
@@ -55,6 +56,5 @@ class DisgiseCreateCustom:
 
     @inject_plugin
     async def callback(self, ctx: crescent.Context, usecase: Inject[DisgiseUseCase]) -> None:
-        trigger = self.trigger.strip()
-        await usecase.create(UserId(ctx.user.id), None, trigger, self.name, self.icon)
-        await ctx.respond(DisgisePresenter.present_created(self.name), ephemeral=True)
+        await usecase.create(UserId(ctx.user.id), None, self.trigger, self.name, self.icon)
+        await ctx.respond(DisgisePresenter.present_created(self.name.strip()), ephemeral=True)

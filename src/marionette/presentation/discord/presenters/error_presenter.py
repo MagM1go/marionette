@@ -7,6 +7,9 @@ from marionette.presentation.discord import exceptions as dis_exc
 from marionette.presentation.discord.colors import Color
 
 _MESSAGES: dict[type, str] = {
+    exc.InvalidDisgiseTrigger: "Укажите непустой триггер маски длиной до 255 символов.",
+    exc.InvalidDisgiseName: "Укажите непустое имя маски длиной до 80 символов.",
+    exc.InvalidDisgiseIcon: "Укажите ссылку на аватар с HTTP или HTTPS длиной до 255 символов.",
     exc.CharacterNotInLocation: "Персонаж нигде не активен! Увы...",
     exc.CharacterWithoutAgencyError: "У персонажа нет агенства, не удалось убрать рейтинг.",
     exc.CharacterBirthdayIncorrect: "Убедитесь, что вы правильно ввели дату рождения персонажа. Формат: `дд-мм-гггг`",
@@ -26,7 +29,7 @@ _MESSAGES: dict[type, str] = {
     dis_exc.DmsNotAllowed: "Команду нельзя использовать в личных сообщениях.",
     dis_exc.InsufficientPermissions: "У вас недостаточно прав на исполнение. Впрочём, как и обычно.",
     dis_exc.MemberNotFound: "Участник не был найден. Или вышел, или указан не тот.",
-    dis_exc.IsNotId: "Это не идентификатор. Нужен ID (включить режим разработчика)"
+    dis_exc.IsNotId: "Это не идентификатор. Нужен ID (включить режим разработчика)",
 }
 
 

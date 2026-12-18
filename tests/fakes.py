@@ -253,33 +253,37 @@ class FakeDisgiseRepository:
         self.webhooks = webhooks or []
         self.posts = posts or []
 
-    def create(
+    async def upsert(
         self,
         user_id: UserId,
         character_id: CharacterId | None,
         ic_trigger: str,
         character_name: str,
         character_icon_url: str | None,
-    ) -> Disgise:
-        disgise = Disgise(
-            user_id=user_id,
-            character_id=character_id,
-            ic_trigger=ic_trigger,
-            character_name=character_name,
-            character_icon_url=character_icon_url,
-            message_count=0,
-        )
-        self.disgises.append(disgise)
-        return disgise
+    ) -> None:
+        disgise = next((d for d in self.disgises if d.user_id == user_id and d.ic_trigger == ic_trigger), None)
+        if disgise is None:
+            disgise = Disgise(id=len(self.disgises) + 1, user_id=user_id, ic_trigger=ic_trigger, message_count=0)
+            self.disgises.append(disgise)
+        disgise.character_id = character_id
+        disgise.character_name = character_name
+        disgise.character_icon_url = character_icon_url
 
-    async def get_by_id(self, disgise_id: int) -> Disgise | None:
-        return next((disgise for disgise in self.disgises if disgise.id == disgise_id), None)
-
-    async def get_by_user_and_trigger(self, user_id: UserId, ic_trigger: str) -> Disgise | None:
-        return next((disgise for disgise in self.disgises if disgise.user_id == user_id and disgise.ic_trigger == ic_trigger), None)
+    async def increment_message_count(self, disgise_id: int) -> None:
+        for disgise in self.disgises:
+            if disgise.id == disgise_id:
+                disgise.message_count += 1
 
     async def get_disgises_by_user_id(self, user_id: UserId) -> Sequence[Disgise]:
         return [disgise for disgise in self.disgises if disgise.user_id == user_id]
+
+    async def save_webhook(self, channel_id: int, url: str, replace_url: str | None) -> str:
+        current = await self.get_webhook_by_channel_id(channel_id)
+        if current is None:
+            return self.create_webhook(channel_id, url).url
+        if current.url == replace_url:
+            current.url = url
+        return current.url
 
     def create_webhook(self, channel_id: int, url: str) -> DisgiseWebhook:
         webhook = DisgiseWebhook(channel_id=channel_id, url=url)
@@ -289,10 +293,12 @@ class FakeDisgiseRepository:
     async def get_webhook_by_channel_id(self, channel_id: int) -> DisgiseWebhook | None:
         return next((webhook for webhook in self.webhooks if webhook.channel_id == channel_id), None)
 
-    def register_post(self, message_id: int, disgise_id: int, user_id: UserId) -> DisgisePost:
+    async def register_post(self, message_id: int, disgise_id: int, user_id: UserId) -> bool:
+        if await self.get_post(message_id) is not None:
+            return False
         post = DisgisePost(message_id=message_id, disgise_id=disgise_id, user_id=user_id)
         self.posts.append(post)
-        return post
+        return True
 
     async def get_post(self, message_id: int) -> DisgisePost | None:
         return next((post for post in self.posts if post.message_id == message_id), None)
