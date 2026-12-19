@@ -35,7 +35,7 @@ class PerfomanceCommand:
     perfomance_channel = crescent.option(hikari.GuildChannel, "Канал, куда постить")
 
     async def callback(self, ctx: crescent.Context) -> None:
-        as_url = f"https://discord.com/channels/{ctx.guild_id}/{self.perfomance_channel.id}/{self.perfomance_id}"
+        as_url = f"https://discord.com/channels/{ctx.guild_id}/{ctx.channel_id}/{self.perfomance_id}"
         await plugin.client.app.rest.create_message(
             self.perfomance_channel.id,
             components=PerfomancePresenter.present(
